@@ -54,7 +54,7 @@ public class Client {
     @Column(nullable = false)
     private LocalDate dateInscription;
 
-    @OneToMany(mappedBy = "client", fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "client", cascade = CascadeType.PERSIST, fetch = FetchType.LAZY)
     private List<Reservation> reservations = new ArrayList<>();
 
     public Client(String nom, String prenom, String email, String telephone, String numPermis, LocalDate dateInscription) {
@@ -64,5 +64,10 @@ public class Client {
         this.telephone = telephone;
         this.numPermis = numPermis;
         this.dateInscription = dateInscription;
+    }
+
+    public void addReservation(Reservation reservation) {
+        reservations.add(reservation);
+        reservation.setClient(this);
     }
 }

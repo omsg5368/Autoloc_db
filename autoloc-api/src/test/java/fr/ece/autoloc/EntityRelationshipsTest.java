@@ -24,6 +24,8 @@ class EntityRelationshipsTest {
     @Autowired private EquipementRepository equipementRepository;
     @Autowired private ClientRepository clientRepository;
     @Autowired private ReservationRepository reservationRepository;
+    @Autowired private ContratRepository contratRepository;
+    @Autowired private PaiementRepository paiementRepository;
     @Autowired private EntityManager entityManager;
 
     @Test
@@ -100,5 +102,91 @@ class EntityRelationshipsTest {
         assertThat(reloaded.getContrat()).isNotNull();
         assertThat(reloaded.getContrat().getPaiements()).hasSize(1);
         assertThat(reloaded.getContrat().getPaiements().get(0).getModePaiement()).isEqualTo(ModePaiement.CARTE);
+    }
+
+    @Test
+    void clientPersistCascadesNewReservation() {
+        Vehicule vehicule = vehiculeRepository.save(new Vehicule(
+                "CC-111-DD",
+                "Renault",
+                "Megane",
+                CategorieVehicule.BERLINE,
+                new BigDecimal("55.00"),
+                StatutVehicule.DISPONIBLE
+        ));
+
+        Client client = new Client(
+                "Durand",
+                "Claire",
+                "claire.durand.test@example.com",
+                "0622334455",
+                "PERMIS-TEST-002",
+                LocalDate.now()
+        );
+        Reservation reservation = new Reservation(
+                LocalDate.now().plusDays(2),
+                LocalDate.now().plusDays(5),
+                StatutReservation.EN_ATTENTE,
+                client,
+                vehicule
+        );
+        client.addReservation(reservation);
+
+        client = clientRepository.save(client);
+        entityManager.flush();
+        entityManager.clear();
+
+        Client reloaded = clientRepository.findById(client.getIdClient()).orElseThrow();
+        assertThat(reloaded.getReservations()).hasSize(1);
+        assertThat(reloaded.getReservations().get(0).getStatut()).isEqualTo(StatutReservation.EN_ATTENTE);
+    }
+
+    @Test
+    void contratOrphanRemovalDeletesDetachedPaiement() {
+        Vehicule vehicule = vehiculeRepository.save(new Vehicule(
+                "OR-222-PH",
+                "Peugeot",
+                "2008",
+                CategorieVehicule.SUV,
+                new BigDecimal("60.00"),
+                StatutVehicule.DISPONIBLE
+        ));
+        Client client = clientRepository.save(new Client(
+                "Bernard",
+                "Paul",
+                "paul.bernard.test@example.com",
+                "0633445566",
+                "PERMIS-TEST-003",
+                LocalDate.now()
+        ));
+        Reservation reservation = new Reservation(
+                LocalDate.now().plusDays(1),
+                LocalDate.now().plusDays(3),
+                StatutReservation.CONFIRMEE,
+                client,
+                vehicule
+        );
+        Contrat contrat = new Contrat(LocalDate.now(), new BigDecimal("120.00"), true, reservation);
+        Paiement p1 = new Paiement(new BigDecimal("60.00"), LocalDateTime.now(), ModePaiement.CARTE, contrat);
+        Paiement p2 = new Paiement(new BigDecimal("60.00"), LocalDateTime.now(), ModePaiement.VIREMENT, contrat);
+        contrat.addPaiement(p1);
+        contrat.addPaiement(p2);
+        reservation.attachContrat(contrat);
+
+        reservation = reservationRepository.save(reservation);
+        entityManager.flush();
+
+        Long contratId = reservation.getContrat().getIdContrat();
+        Long removedPaiementId = reservation.getContrat().getPaiements().get(0).getIdPaiement();
+
+        Contrat managedContrat = contratRepository.findById(contratId).orElseThrow();
+        Paiement toRemove = managedContrat.getPaiements().get(0);
+        managedContrat.removePaiement(toRemove);
+        entityManager.flush();
+        entityManager.clear();
+
+        Contrat reloaded = contratRepository.findById(contratId).orElseThrow();
+        assertThat(reloaded.getPaiements()).hasSize(1);
+        assertThat(paiementRepository.findById(removedPaiementId)).isEmpty();
     }
 }

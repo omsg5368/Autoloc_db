@@ -55,4 +55,9 @@ public class Contrat {
         paiements.add(paiement);
         paiement.setContrat(this);
     }
+
+    public void removePaiement(Paiement paiement) {
+        paiements.remove(paiement);
+        paiement.setContrat(null);
+    }
 }
