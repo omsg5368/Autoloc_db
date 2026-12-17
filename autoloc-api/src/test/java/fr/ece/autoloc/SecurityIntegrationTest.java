@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -102,5 +103,52 @@ class SecurityIntegrationTest {
         String encoded = passwordEncoder.encode(raw);
         assertThat(encoded).startsWith("$2");
         assertThat(passwordEncoder.matches(raw, encoded)).isTrue();
+    }
+
+    @Test
+    void anonymousUserOnlyAccessesPublicAndMonitoringEndpoints() throws Exception {
+        mockMvc.perform(get("/api/public/ping"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Public endpoint is reachable"));
+
+        mockMvc.perform(get("/api/hello"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/admin/report"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(username = "student", roles = "USER")
+    void userRoleAccessesHelloButReceivesForbiddenOnAdminReport() throws Exception {
+        mockMvc.perform(get("/api/public/ping"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/hello"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Hello, authenticated user"));
+
+        mockMvc.perform(get("/api/admin/report"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void adminRoleAccessesAllDemoEndpoints() throws Exception {
+        mockMvc.perform(get("/api/public/ping"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/hello"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/admin/report"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Confidential admin report"));
     }
 }

@@ -16,6 +16,10 @@ public class SecurityProperties {
     private String managerPassword = "";
     private String agentUsername = "agent";
     private String agentPassword = "";
+    private String userUsername = "student";
+    private String userPassword = "";
+    private String adminUsername = "admin";
+    private String adminPassword = "";
     private Cors cors = new Cors();
 
     @Getter

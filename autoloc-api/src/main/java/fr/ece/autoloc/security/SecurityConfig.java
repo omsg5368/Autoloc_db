@@ -63,6 +63,16 @@ public class SecurityConfig {
                 securityProperties.getAgentPassword(),
                 isDev
         );
+        String studentPassword = resolvePassword(
+                securityProperties.getUserUsername(),
+                securityProperties.getUserPassword(),
+                isDev
+        );
+        String adminPassword = resolvePassword(
+                securityProperties.getAdminUsername(),
+                securityProperties.getAdminPassword(),
+                isDev
+        );
 
         UserDetails manager = User.builder()
                 .username(securityProperties.getManagerUsername())
@@ -76,7 +86,19 @@ public class SecurityConfig {
                 .roles("AGENT")
                 .build();
 
-        return new InMemoryUserDetailsManager(manager, agent);
+        UserDetails student = User.builder()
+                .username(securityProperties.getUserUsername())
+                .password(passwordEncoder.encode(studentPassword))
+                .roles("USER")
+                .build();
+
+        UserDetails admin = User.builder()
+                .username(securityProperties.getAdminUsername())
+                .password(passwordEncoder.encode(adminPassword))
+                .roles("ADMIN")
+                .build();
+
+        return new InMemoryUserDetailsManager(manager, agent, student, admin);
     }
 
     @Bean
@@ -98,11 +120,14 @@ public class SecurityConfig {
                 .httpBasic(Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/prometheus").permitAll()
+                        .requestMatchers("/api/public/**").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/vehicules/**").hasAnyRole("AGENT", "MANAGER")
                         .requestMatchers(HttpMethod.POST, "/api/vehicules/**").hasRole("MANAGER")
                         .requestMatchers(HttpMethod.PUT, "/api/vehicules/**").hasRole("MANAGER")
                         .requestMatchers(HttpMethod.DELETE, "/api/vehicules/**").hasRole("MANAGER")
-                        .requestMatchers("/api/**").hasAnyRole("AGENT", "MANAGER")
+                        .requestMatchers("/api/**").hasAnyRole("USER", "ADMIN", "AGENT", "MANAGER")
                         .anyRequest().authenticated()
                 )
                 .build();
